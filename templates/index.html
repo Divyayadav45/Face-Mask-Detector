@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Face Mask Detector</title>
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 40px;
+      font-size: 2.5rem;
+      letter-spacing: 1px;
+    }
+
+    .main-container {
+      display: flex;
+      gap: 40px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .card {
+      background: #1c1f26;
+      border-radius: 15px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+      padding: 25px 35px;
+      width: 350px;
+      text-align: center;
+      transition: transform 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+    }
+
+    input[type="file"] {
+      margin: 15px 0;
+      color: #ddd;
+    }
+
+    button {
+      background: #0078ff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      margin-top: 10px;
+      transition: background 0.3s ease;
+    }
+
+    button:hover {
+      background: #005ce6;
+    }
+
+    video, canvas {
+      width: 320px;
+      height: 240px;
+      border-radius: 10px;
+      margin-top: 10px;
+      background: #000;
+      display: none;
+    }
+
+    .result {
+      margin-top: 20px;
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: #00ffb7;
+    }
+
+    footer {
+      margin-top: 40px;
+      font-size: 0.9rem;
+      color: #ccc;
+      opacity: 0.8;
+    }
+
+    .camera-controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>😷 Face Mask Detector</h1>
+
+  <div class="main-container">
+    <!-- Upload Image Card -->
+    <div class="card">
+      <h2>📤 Upload Image</h2>
+      <form method="POST" action="/predict" enctype="multipart/form-data">
+        <input type="file" name="file" required>
+        <br>
+        <button type="submit">Predict</button>
+      </form>
+
+      {% if result %}
+        <div class="result">{{ result }}</div>
+      {% endif %}
+    </div>
+
+    <!-- Camera Capture Card -->
+    <div class="card">
+      <h2>📸 Camera Capture</h2>
+
+      <div class="camera-controls">
+        <button id="startCamera">Start Camera</button>
+        <button id="closeCamera" style="display:none; background:#e74c3c;">Close Camera</button>
+      </div>
+
+      <video id="video" autoplay></video>
+      <canvas id="canvas" hidden></canvas>
+      <br>
+      <button id="capture" style="display:none;">Capture & Predict</button>
+      <div class="result" id="cameraResult"></div>
+    </div>
+  </div>
+
+  <footer>Developed with ❤️ using Flask & TensorFlow</footer>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const startBtn = document.getElementById('startCamera');
+    const closeBtn = document.getElementById('closeCamera');
+    const captureBtn = document.getElementById('capture');
+    const resultText = document.getElementById('cameraResult');
+    let stream = null;
+
+    startBtn.addEventListener('click', async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        video.style.display = 'block';
+        captureBtn.style.display = 'inline-block';
+        startBtn.style.display = 'none';
+        closeBtn.style.display = 'inline-block';
+      } catch (err) {
+        alert('Error accessing camera. Please allow camera permissions.');
+        console.error(err);
+      }
+    });
+
+    closeBtn.addEventListener('click', () => {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      video.style.display = 'none';
+      captureBtn.style.display = 'none';
+      closeBtn.style.display = 'none';
+      startBtn.style.display = 'inline-block';
+      resultText.textContent = '';
+    });
+
+    captureBtn.addEventListener('click', async () => {
+      const context = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageData = canvas.toDataURL('image/jpeg');
+
+      resultText.textContent = "Predicting...";
+      try {
+        const res = await fetch('/predict_camera', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: imageData })
+        });
+        const data = await res.json();
+        resultText.textContent = data.result || "Prediction failed.";
+      } catch (err) {
+        console.error(err);
+        resultText.textContent = "Error during prediction.";
+      }
+    });
+  </script>
+</body>
+</html>

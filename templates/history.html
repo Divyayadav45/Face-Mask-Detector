@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>History</title>
+</head>
+<body>
+  <h2>Your Uploaded Images</h2>
+  {% for img in images %}
+    <div style="margin-bottom:20px;">
+      <img src="{{ url_for('static', filename='uploads/' + img.filename) }}" width="200">
+      <p>Result: {{ img.result }}</p>
+    </div>
+  {% else %}
+    <p>No uploads yet.</p>
+  {% endfor %}
+</body>
+</html>

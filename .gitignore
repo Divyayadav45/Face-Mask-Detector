@@ -1,0 +1,29 @@
+@"
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.env
+
+# Virtual env
+venv/
+env/
+ENV/
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+temp.jpg
+*.log
+
+# Python packages built
+dist/
+build/
+
+# Python LFS (if using)
+*.h5
+"@ > .gitignore

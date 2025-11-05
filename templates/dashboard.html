@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ user.name }}'s Dashboard</title>
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      padding: 40px;
+      min-height: 100vh;
+    }
+
+    h1, h2 {
+      text-align: center;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .main-section {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 30px;
+      justify-content: center;
+      margin-bottom: 50px;
+    }
+
+    .card {
+      background: #1c1f26;
+      border-radius: 15px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+      padding: 25px 35px;
+      width: 350px;
+      text-align: center;
+    }
+
+    input[type="file"] {
+      margin: 15px 0;
+      color: #ddd;
+    }
+
+    button {
+      background: #0078ff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      margin-top: 10px;
+      transition: background 0.3s ease;
+    }
+
+    button:hover {
+      background: #005ce6;
+    }
+
+    video, canvas {
+      width: 320px;
+      height: 240px;
+      border-radius: 10px;
+      margin-top: 10px;
+      background: #000;
+      display: none;
+    }
+
+    .result {
+      margin-top: 20px;
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #00ffb7;
+    }
+
+    .uploads-section {
+      background: rgba(255,255,255,0.05);
+      padding: 20px;
+      border-radius: 10px;
+    }
+
+    .uploads-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-top: 20px;
+    }
+
+    .upload-card {
+      background: #1c1f26;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+
+    .upload-card img {
+      width: 100%;
+      border-radius: 8px;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      color: #ccc;
+      opacity: 0.8;
+    }
+
+    .logout-btn {
+      display: block;
+      text-align: right;
+      margin-bottom: 20px;
+    }
+
+    #toggleUploads {
+      display: block;
+      margin: 0 auto 15px auto;
+      background: #00b894;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 1rem;
+      transition: background 0.3s ease;
+    }
+
+    #toggleUploads:hover {
+      background: #009970;
+    }
+
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="logout-btn">
+      <a href="/logout" style="color:#ff4d4d; text-decoration:none; font-weight:600;">Logout</a>
+    </div>
+
+    <h1>😷 Welcome, {{ user.name }}</h1>
+    <p style="text-align:center; color:#aaa;">Check mask status & view your upload history</p>
+
+    <div class="main-section">
+      <!-- Upload Image Card -->
+      <div class="card">
+        <h2>📤 Upload Image</h2>
+        <form method="POST" action="/predict" enctype="multipart/form-data">
+          <input type="file" name="file" required>
+          <br>
+          <button type="submit">Predict</button>
+        </form>
+
+        {% if result %}
+          <div class="result">{{ result }}</div>
+        {% endif %}
+      </div>
+
+      <!-- Camera Capture Card -->
+      <div class="card">
+        <h2>📸 Camera Capture</h2>
+        <div class="camera-controls">
+          <button id="startCamera">Start Camera</button>
+          <button id="closeCamera" style="display:none; background:#e74c3c;">Close Camera</button>
+        </div>
+
+        <video id="video" autoplay></video>
+        <canvas id="canvas" hidden></canvas>
+        <br>
+        <button id="capture" style="display:none;">Capture & Predict</button>
+        <div class="result" id="cameraResult"></div>
+      </div>
+    </div>
+
+    <!-- Upload History (collapsible) -->
+    <div class="uploads-section">
+      <button id="toggleUploads">👀 Show My Uploads</button>
+
+      <div id="uploadsContainer" style="display:none;">
+        <h2 style="text-align:center;">🧾 My Uploads</h2>
+        {% if images %}
+        <div class="uploads-grid">
+          {% for img in images %}
+            <div class="upload-card">
+              <img src="{{ url_for('static', filename='uploads/' ~ user.id ~ '/' ~ img.filename) }}" alt="User Image">
+              <p>{{ img.result }}</p>
+              <small>{{ img.uploaded_at.strftime('%Y-%m-%d %H:%M:%S') }}</small>
+            </div>
+          {% endfor %}
+        </div>
+        {% else %}
+          <p style="text-align:center; color:#bbb;">No uploads yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Toggle Uploads Section
+    const toggleBtn = document.getElementById('toggleUploads');
+    const uploadsContainer = document.getElementById('uploadsContainer');
+    let visible = false;
+
+    toggleBtn.addEventListener('click', () => {
+      visible = !visible;
+      uploadsContainer.style.display = visible ? 'block' : 'none';
+      toggleBtn.textContent = visible ? '🙈 Hide My Uploads' : '👀 Show My Uploads';
+    });
+
+    // Camera logic
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const startBtn = document.getElementById('startCamera');
+    const closeBtn = document.getElementById('closeCamera');
+    const captureBtn = document.getElementById('capture');
+    const resultText = document.getElementById('cameraResult');
+    let stream = null;
+
+    startBtn.addEventListener('click', async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        video.style.display = 'block';
+        captureBtn.style.display = 'inline-block';
+        startBtn.style.display = 'none';
+        closeBtn.style.display = 'inline-block';
+      } catch (err) {
+        alert('Error accessing camera. Please allow permissions.');
+      }
+    });
+
+    closeBtn.addEventListener('click', () => {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+      video.style.display = 'none';
+      captureBtn.style.display = 'none';
+      closeBtn.style.display = 'none';
+      startBtn.style.display = 'inline-block';
+      resultText.textContent = '';
+    });
+
+    captureBtn.addEventListener('click', async () => {
+      const context = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageData = canvas.toDataURL('image/jpeg');
+
+      resultText.textContent = "Predicting...";
+      const res = await fetch('/predict_camera', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ image: imageData })
+      });
+      const data = await res.json();
+      resultText.textContent = data.result;
+    });
+  </script>
+</body>
+</html>
